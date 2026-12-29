@@ -1,11 +1,177 @@
-# taf-fastp
+# fastp
 
-TAFFISH tool app for [fastp](https://github.com/OpenGene/fastp): preprocessing,
-filtering, adapter trimming and quality control of short-read FASTQ data.
+fastp trims adapters and filters short FASTQ reads, producing cleaned reads, an HTML quality report and JSON statistics.
 
 > If you use TAFFISH in your research, please [cite the TAFFISH paper](https://doi.org/10.1093/bioinformatics/btag825).
 
-## Package and upstream
+**TAFFISH Tool** · `fastp` · `1.4.0-r1` · [Upstream](https://github.com/OpenGene/fastp) · [TAFFISH Hub](https://taffish.github.io/en/apps/fastp/1.4.0-r1/)
+
+**[Installation](#installation) · [Quick Start](#quick-start) · [Usage](#usage) · [Inputs and Outputs](#inputs-and-outputs) · [Technical Details](#technical-details) · [Citation](#license-and-citation)**
+
+## Installation
+
+New to TAFFISH? [Install TAFFISH](https://github.com/taffish/taffish-docs/blob/main/en/quick-start.en.md#install-taffish) and prepare a supported container backend first.
+
+```sh
+taf update
+taf install fastp 1.4.0-r1
+```
+
+The shorter `taf install fastp` does not pin this release. Apptainer requires
+native Linux. On macOS, use Docker or Podman, or run on a matching Linux
+server and copy the HTML and JSON back for local viewing.
+
+## Quick Start
+
+Work in a fresh, writable directory containing `reads.fq`. fastp may overwrite
+existing outputs; use new names or `--dont_overwrite`. The offline converter
+requires a new output path, even if an existing path is a symlink.
+
+```sh
+taf-fastp-v1.4.0-r1 fastp -i reads.fq -o clean.fq -h fastp.html -j fastp.json -w 4
+taf-fastp-v1.4.0-r1 fastp-report-offline fastp.html fastp.offline.html
+```
+
+Open `fastp.offline.html` in your local browser. The cleaned reads are in
+`clean.fq`, the statistics in `fastp.json` and the original report in
+`fastp.html`. The offline copy embeds the chart libraries. You do not need a
+server, display, GPU, exposed port or browser inside the container.
+
+## Usage
+
+Write `fastp` after the TAFFISH launcher. In fastp, `-h` names the HTML
+report; use `--help` for help. The unversioned command `taf-fastp` may select
+a different installed version. Check it with `taf-fastp --version`.
+
+### Process paired reads
+
+Use matching read pairs in the same order. This example reads gzip or BGZF
+files and writes two gzip files. Give each example a fresh output directory.
+
+```sh
+taf-fastp-v1.4.0-r1 fastp -i R1.fq.gz -I R2.fq.gz -o clean_R1.fq.gz -O clean_R2.fq.gz -h sample.html -j sample.json -w 4
+```
+
+### Stream reads
+
+The shell opens `stream.clean.fq` before fastp runs. Choose a new filename for `>`;
+`--dont_overwrite` cannot protect a file opened by the shell.
+
+```sh
+cat reads.fq | taf-fastp-v1.4.0-r1 fastp --stdin --stdout -h stream.html -j stream.json -w 1 > stream.clean.fq
+```
+
+### Use paths or titles with spaces
+
+The launcher reconstructs shell arguments. Keep the inner literal quotes for
+values containing spaces, as in these tested examples:
+
+```sh
+taf-fastp-v1.4.0-r1 fastp -i "'reads with spaces.fq'" -o "'clean with spaces.fq'" -h report.html -j report.json --report_title "'Tiny sample QC'" -w 1
+taf-fastp-v1.4.0-r1 fastp-report-offline report.html "'offline report.html'"
+```
+
+### Process a batch
+
+Keep `raw_fastq`, `clean_fastq` and `fastp_reports` separate. Specify both
+`-o` and `-r` and use simple names without spaces or shell metacharacters:
+`parallel.py` builds unquoted shell commands. For paths containing spaces,
+call `fastp` directly as shown above.
+
+```sh
+taf-fastp-v1.4.0-r1 parallel.py -i raw_fastq -o clean_fastq -r fastp_reports -p 1 -a "'-w 2 --detect_adapter_for_pe'"
+taf-fastp-v1.4.0-r1 fastp-report-offline fastp_reports/overall.html fastp_reports/overall.offline.html
+```
+
+Check each expected cleaned FASTQ and per-sample JSON. The upstream script
+can return success and produce `overall.html` even when a child process fails.
+TAFFISH does not change that behavior.
+
+The converted aggregate's charts are self-contained; its per-sample `View`
+links are not embedded reports. Keep the aggregate beside the original HTML
+files to preserve these relative links. They open original CDN-dependent
+reports; for offline per-sample viewing, convert that HTML separately and open
+the new file, for example:
+
+```sh
+taf-fastp-v1.4.0-r1 fastp-report-offline fastp_reports/sample_pe.fq.html fastp_reports/sample.offline.html
+```
+
+<details>
+<summary>Select a backend or mount shared reads</summary>
+
+Use a fresh output directory for each example. Choose one backend:
+
+```sh
+TAFFISH_CONTAINER_BACKEND=docker taf-fastp-v1.4.0-r1 fastp -i reads.fq -o clean.fq -h report.html -j report.json
+TAFFISH_CONTAINER_BACKEND=podman taf-fastp-v1.4.0-r1 fastp -i reads.fq -o clean.fq -h report.html -j report.json
+TAFFISH_CONTAINER_BACKEND=apptainer taf-fastp-v1.4.0-r1 fastp -i reads.fq -o clean.fq -h report.html -j report.json
+```
+
+For shared inputs outside the working directory, have an administrator
+prepare `/srv/reads` once. Users need read and traversal permissions plus a
+writable output directory of their own. Mount the input directory read-only:
+
+```sh
+TAFFISH_CONTAINER_BACKEND=docker TAFFISH_DOCKER_RUN_ARGS="-v /srv/reads:/inputs:ro" taf-fastp-v1.4.0-r1 fastp -i /inputs/reads.fq -o clean.fq -h report.html -j report.json
+TAFFISH_CONTAINER_BACKEND=podman TAFFISH_PODMAN_RUN_ARGS="-v /srv/reads:/inputs:ro" taf-fastp-v1.4.0-r1 fastp -i /inputs/reads.fq -o clean.fq -h report.html -j report.json
+TAFFISH_CONTAINER_BACKEND=apptainer TAFFISH_APPTAINER_RUN_ARGS="--bind /srv/reads:/inputs:ro" taf-fastp-v1.4.0-r1 fastp -i /inputs/reads.fq -o clean.fq -h report.html -j report.json
+```
+
+The same bind can supply an adapter FASTA via `--adapter_fasta /inputs/adapters.fa`.
+
+</details>
+
+### Check versions and help
+
+The first two commands describe the TAFFISH package. The rest query fastp,
+the upstream batch script and the offline report converter.
+
+```sh
+taf-fastp-v1.4.0-r1 --help
+taf-fastp-v1.4.0-r1 --version
+taf-fastp-v1.4.0-r1 fastp --help
+taf-fastp-v1.4.0-r1 fastp --version
+taf-fastp-v1.4.0-r1 parallel.py -h
+taf-fastp-v1.4.0-r1 fastp-report-offline --help
+```
+
+With the alias, `taf-fastp -- --version` also queries the default upstream command.
+
+For the original help, run `taf-fastp-v1.4.0-r1 fastp --help`. See
+[fastp 1.4.0-r1 on TAFFISH Hub](https://taffish.github.io/en/apps/fastp/1.4.0-r1/)
+for structured guides, parameter descriptions and command previews where available.
+
+## Inputs and Outputs
+
+| Files | What to supply or expect |
+| --- | --- |
+| Input (`-i`, `-I`) | Plain, gzip or BGZF FASTQ; optional adapter FASTA with `--adapter_fasta`. |
+| Cleaned reads (`-o`, `-O`) | Filtered FASTQ. A `.gz` suffix enables gzip compression. |
+| Reports (`-h`, `-j`) | HTML and JSON per run. Set both paths to avoid default filenames. |
+| Offline copy | A separate HTML file created by `fastp-report-offline INPUT OUTPUT`. |
+
+Input pairing/order is the user's responsibility. Choose adapter, UMI, merge,
+deduplication and filtering options according to the experiment; tiny smoke
+tests do not qualify every scientific option combination. fastp is intended for
+short reads; upstream's separate fastplong project targets long reads.
+
+The converter leaves the original unchanged and atomically creates a new file.
+It uses only the output directory for its temporary file. Only open reports
+from trusted sources. Review sample names, command paths and read identifiers
+before sharing a report.
+
+Processing and offline conversion require no network access. The container
+needs no runtime writes to `/opt`, `/usr` or the SIF root. Smoke tests use a
+unique private directory under `/tmp`. Persistent files go to the working
+directory or an explicit writable mount.
+
+FASTQ and adapter FASTA are project-specific inputs. fastp includes small
+compiled-in adapter strings. There is no external database or model to
+install, fetch, discover or cache system-wide, and no need for root access
+or repeated per-user downloads.
+
+## Technical Details
 
 | Field | Value |
 |---|---|
@@ -22,142 +188,16 @@ threads. Its queue limit now scales with worker count for single-end, paired-end
 and interleaved input. Earlier BGZF/FIFO and batch-pairing fixes remain included.
 This package does not patch fastp's algorithms or the upstream batch script.
 
-## Installation
+The two-line entry contains a container tag and `fastp ::*ARGV*::`. Command
+mode also exposes `parallel.py`, `python` and `python3`. The offline report
+helper is a separate utility, not a replacement for fastp.
 
-```sh
-taf update
-taf install fastp
-taf install fastp 1.4.0-r1
-```
+<details>
+<summary>Static HTML, browser assets and checksums</summary>
 
-The exact release is available through the public index only after publication.
-
-## Quick start
-
-Work in a writable analysis directory containing your inputs:
-
-```sh
-taf-fastp fastp -i reads.fq -o clean.fq -h fastp.html -j fastp.json -w 4
-taf-fastp fastp-report-offline fastp.html fastp.offline.html
-```
-
-Open `fastp.offline.html` directly in a local browser. No server, display,
-GPU, exposed port or browser inside the container is needed.
-
-Paired-end gzip/BGZF input and gzip output:
-
-```sh
-taf-fastp fastp -i R1.fq.gz -I R2.fq.gz -o clean_R1.fq.gz -O clean_R2.fq.gz -h sample.html -j sample.json -w 4
-cat reads.fq | taf-fastp fastp --stdin --stdout -h stream.html -j stream.json -w 1 > clean.fq
-```
-
-Input pairing/order is the user's responsibility. Choose adapter, UMI, merge,
-deduplication and filtering options according to the experiment; tiny smoke
-tests do not qualify every scientific option combination. fastp is intended for
-short reads; upstream's separate fastplong project targets long reads.
-
-## Commands and wrapper boundary
-
-```sh
-taf-fastp --help
-taf-fastp --version
-taf-fastp fastp --help
-taf-fastp -- --version
-taf-fastp parallel.py -h
-taf-fastp fastp-report-offline --help
-```
-
-The entry remains the two-line container tag plus `fastp ::*ARGV*::`.
-Automatic command mode exposes fastp, parallel.py, python and python3.
-Name `fastp` explicitly to avoid confusing wrapper help with upstream's
-`-h HTML` option. The offline helper is an additional report-only utility,
-not a replacement entrypoint.
-
-The tested TAFFISH wrapper reconstructs shell arguments: retain literal quotes for values
-containing spaces. These forms are included in wrapper validation:
-
-```sh
-taf-fastp fastp -i "'reads with spaces.fq'" -o "'clean with spaces.fq'" -h report.html -j report.json --report_title "'Tiny sample QC'" -w 1
-taf-fastp fastp-report-offline report.html "'offline report.html'"
-```
-
-## Batch processing
-
-```sh
-taf-fastp parallel.py -i raw_fastq -o clean_fastq -r fastp_reports -p 1 -a "'-w 2 --detect_adapter_for_pe'"
-taf-fastp fastp-report-offline fastp_reports/overall.html fastp_reports/overall.offline.html
-```
-
-Use simple path/file names without spaces or shell metacharacters for
-`parallel.py`: upstream constructs unquoted shell commands internally.
-For paths with spaces, call `fastp` directly using the tested quoting above.
-Batch input/output/report directories must be separate; set both `-o` and
-`-r` explicitly. Upstream does not reliably propagate child fastp failures;
-verify each expected clean FASTQ and per-sample JSON, not only the batch exit
-status or overall.html. No wrapper is added to conceal that upstream boundary.
-
-The converted aggregate's charts are self-contained; its per-sample `View`
-links are not embedded reports. Keep the aggregate beside the original HTML
-files to preserve these relative links. They open original CDN-dependent
-reports; for offline per-sample viewing, convert that HTML separately and open
-the new file, for example:
-
-```sh
-taf-fastp fastp-report-offline fastp_reports/sample_pe.fq.html fastp_reports/sample.offline.html
-```
-
-## Inputs, outputs and runtime writes
-
-Inputs: plain, gzip or BGZF FASTQ; optional experiment-specific adapter FASTA.
-Outputs: filtered FASTQ (gzip when the output name ends in .gz), per-run JSON
-statistics and HTML reports. Set `-h`/`-j` to avoid the default filenames.
-
-Run in a new directory or use `--dont_overwrite` for fastp output protection.
-The offline helper takes exactly INPUT OUTPUT, refuses any existing output
-(including symlinks), leaves the original unchanged, and atomically creates a
-new HTML file. Its temporary file is confined to the output's parent directory.
-
-No network is needed for processing or offline conversion. No runtime writes
-to /opt, /usr or the SIF root are required. Smoke uses a unique private /tmp
-directory; persistent outputs are written only to the current working directory
-or explicit writable binds.
-
-## Backends and shared inputs
-
-All three backends use the same installed commands:
-
-```sh
-TAFFISH_CONTAINER_BACKEND=docker taf-fastp fastp -i reads.fq -o clean.fq -h report.html -j report.json
-TAFFISH_CONTAINER_BACKEND=podman taf-fastp fastp -i reads.fq -o clean.fq -h report.html -j report.json
-TAFFISH_CONTAINER_BACKEND=apptainer taf-fastp fastp -i reads.fq -o clean.fq -h report.html -j report.json
-```
-
-Use a fresh output directory for each example. For read-only shared inputs
-outside the working directory, set the corresponding site/run policy:
-
-```sh
-TAFFISH_CONTAINER_BACKEND=docker TAFFISH_DOCKER_RUN_ARGS="-v /srv/reads:/inputs:ro" taf-fastp fastp -i /inputs/reads.fq -o clean.fq -h report.html -j report.json
-TAFFISH_CONTAINER_BACKEND=podman TAFFISH_PODMAN_RUN_ARGS="-v /srv/reads:/inputs:ro" taf-fastp fastp -i /inputs/reads.fq -o clean.fq -h report.html -j report.json
-TAFFISH_CONTAINER_BACKEND=apptainer TAFFISH_APPTAINER_RUN_ARGS="--bind /srv/reads:/inputs:ro" taf-fastp fastp -i /inputs/reads.fq -o clean.fq -h report.html -j report.json
-```
-
-The same bind can supply an adapter FASTA via `--adapter_fasta /inputs/adapters.fa`.
-The administrator may provision shared read-only inputs once; normal users
-need read/traverse access and their own writable output directory. Input
-FASTQ/adapter FASTA are project-specific, not a mechanically downloadable
-database/model family. Small built-in adapter strings are compiled into fastp.
-Thus there is no model installer, implicit download, discovery override or
-system-wide model cache; neither root nor a repeated per-user download is needed.
-
-Apptainer requires native Linux. On macOS, use Docker or Podman, or run on a
-matching Linux server and copy HTML/JSON back for local viewing.
-
-## Static HTML and offline browser assets
-
-The GUI surface is a static report, not a desktop or service. Official source,
-README, entrypoints and companion links were checked: the Galaxy integration
-is a separate hosted platform, not an omitted in-container GUI dependency.
-FastQC, MultiQC, fastplong and aligners are separate analysis tools.
+Reports are static HTML, not a desktop or web service. Upstream source,
+documentation, commands and companion links identify Galaxy as a separate
+hosted integration. FastQC, MultiQC, fastplong and aligners are separate tools.
 
 Original upstream per-sample HTML uses remote Plotly 1.2.0; parallel.py uses
 remote Plotly, Chart.js and normalize CSS. Generate reports offline, then run
@@ -169,16 +209,17 @@ statistics, figures' source data or the original report.
 
 Pinned assets are Plotly 1.58.5 (both report types, the legacy plotly-latest
 line), Chart.js 4.5.1 and modern-normalize 2.0.0. The converter replaces the
-single-report 1.2.0 reference because its PNG export fails in current Chrome;
+single-report 1.2.0 reference because its PNG export failed in the Chrome version tested;
 the fixed 1.58.5 renderer passed button-driven PNG export in the earlier 1.3.7
-packaging tests. Current-release browser acceptance is tracked separately below. This affects
-only the converted HTML's rendering library, not data, analysis or raw reports.
+packaging tests. This change affects only the converted HTML's rendering
+library, not the data, analysis or original reports.
 Original library notices are embedded with the converted report. Links to
-upstream/citations remain normal user-initiated links. Do not publish reports
-containing sensitive sample names, command paths or read identifiers without
-review; only open reports from trusted data and sources.
+upstream/citations remain normal user-initiated links.
 
-## Container, dependencies and size
+</details>
+
+<details>
+<summary>Image contents, dependency versions and original notices</summary>
 
 Debian 12-slim is pinned by multiarch digest. Source archives are SHA256-pinned:
 fastp 1.4.0, ISA-L 2.31.0, libdeflate 1.25 and Highway 1.3.0.
@@ -198,14 +239,19 @@ inventory rows, missing/corrupt files, duplicate entries and symlinks.
 Browser assets, checksums and original notices are in
 `/usr/local/share/fastp/report-assets`. Debian package copyright files under
 /usr/share/doc remain intact. Apt lists are removed in the same install layer.
-Current native images measure 124,249,742 bytes (amd64) and 148,207,564 bytes
+The measured native image sizes were 124,249,742 bytes (amd64) and 148,207,564 bytes
 (arm64). Runtime profiles show /usr at 124 MiB and 147 MiB respectively;
 report assets occupy 3.6 MiB and apt lists 4 KiB. No compiler or source build
 tree remains. Full inspect/history/directory receipts are in maintainer evidence.
 
-## Validation and development
+</details>
 
-From this checkout:
+<details>
+<summary>Build and check the package from source</summary>
+
+Run these checks from the app checkout. The Docker example builds an arm64
+image under the release tag; use an isolated build environment to avoid
+replacing a local tag. The last command only simulates publication.
 
 ```sh
 taf check
@@ -216,41 +262,57 @@ docker build --platform linux/arm64 -f docker/Dockerfile -t ghcr.io/taffish/fast
 taf publish --release --dry-run
 ```
 
-The canonical Action uses app-root context `.` and native amd64/arm64 runners.
-The existing workflow is already byte-identical to fresh `taf new` and is
-unchanged for this update; there are no app-specific workflow edits. Build-time checks are version/help, dynamic
-library resolution, original notices and one small single-threaded SE path;
-browser rendering, thread-cap, FIFO/BGZF and full smoke stay at runtime.
+The standard GitHub Action uses the app root (`.`) and native amd64 and arm64
+runners. The workflow matches a fresh `taf new` byte for byte, with no
+app-specific edits. Build-time checks cover version, help, dynamic library
+resolution, original notices and one small single-threaded single-end case.
+Browser rendering, thread limits, FIFO/BGZF and the full smoke suite are
+runtime checks.
+
+</details>
+
+<details>
+<summary>Runtime validation and limits</summary>
 
 Manifest commands are independent fresh-container tests: existence, version,
 help, linkage, SE, thread cap, stdin, gzip PE, concatenated BGZF, FIFO, batch
 pairing, report conversion/error boundaries and notices. Release evidence
 also covers normal/read-only Docker/Podman, actual read-only Apptainer SIF,
 ordinary-user generated wrappers, actual shared read-only binds and host output
-ownership; browser interaction is a separate acceptance gate. These are engineering tests, not full
+ownership. Browser interaction is checked separately. These are engineering tests, not full
 scientific validation of every filter or sequencing technology.
 
-The 1.4.0 candidate passed native amd64 and arm64 root-context builds, 189 fresh
+Version 1.4.0-r1 passed native amd64 and arm64 root-context builds, 189 fresh
 exact manifest probes and 105 generated-wrapper checks. Docker and Podman were
 tested on both architectures, and native amd64 Apptainer used a read-only SIF
-converted from the same candidate OCI. ARM64 Apptainer was not separately
-validated; the platform/backend axes have no identified additional coupling.
+converted from the same OCI image. No additional platform-specific backend
+dependencies were identified.
 Source/image/SIF/wrapper/output hashes were independently checked. Earlier
-1.3.7 receipts are not counted in those current-release totals.
+1.3.7 results are not counted in the 1.4.0-r1 totals.
 
-Current-release browser acceptance remains pending: the browser tool denied
-local file access, so generated single-sample and batch reports were handed
-to the maintainer for chart, interaction, PNG export and View-link review.
-HTML generation, asset checksums and static checks are not browser acceptance.
+The browser tool denied local file access. Single-sample and batch reports
+were handed to the maintainer for review of charts, interactions, PNG export
+and `View` links. The 1.4.0-r1 test record does not establish that review’s
+outcome. HTML generation, asset checksums and static checks do not establish
+browser behavior.
+
 The 33+ actual-worker regression also requires a host exposing at least 33 CPUs;
 requesting more threads on a smaller host is clamped and does not validate that
 exact case. The unmodified upstream queue-limit function passed arithmetic
 boundary checks from 1 through 128 workers; this is not a high-core runtime test.
-Static single-sample reports retain upstream's wide layout and may require
-horizontal scrolling on narrow screens. Batch View links retain the boundary
-above. Publication and subsequent Action/GHCR/Index acceptance are separate.
 
-## License and citation
+These local checks are separate from publication and subsequent GitHub
+Actions, GHCR and Index checks.
+
+</details>
+
+## Troubleshooting
+
+- **Missing charts offline:** open the converted report. `View` links in a batch report still point to the original per-sample files. Convert each sample separately for offline use.
+- **Wide plots:** upstream single-sample reports may require horizontal scrolling on a narrow screen.
+- **Missing batch output:** check the per-sample FASTQ and JSON files even if `parallel.py` exited successfully. Run the affected sample directly with `fastp` to see its error.
+
+## License and Citation
 
 Wrapper/helper code: Apache-2.0. Upstream fastp and libdeflate: MIT;
 ISA-L: BSD-3-Clause; Highway: Apache-2.0/BSD-3-Clause notices retained.
@@ -263,6 +325,6 @@ Plotly, Chart.js and modern-normalize retain their original MIT notices.
 - Chen 2023: doi:10.1002/imt2.107.
 - Chen et al. 2018: doi:10.1093/bioinformatics/bty560; PMID:30423086.
 
-## Citing TAFFISH
+### Citing TAFFISH
 
 Han K et al. [TAFFISH: shell-native command-level reproducibility for bioinformatics](https://doi.org/10.1093/bioinformatics/btag825). *Bioinformatics*. 2026;42(12):btag825.
