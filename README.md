@@ -3,6 +3,8 @@
 TAFFISH tool app for [fastp](https://github.com/OpenGene/fastp): preprocessing,
 filtering, adapter trimming and quality control of short-read FASTQ data.
 
+> If you use TAFFISH in your research, please [cite the TAFFISH paper](https://doi.org/10.1093/bioinformatics/btag825).
+
 ## Package and upstream
 
 | Field | Value |
@@ -211,7 +213,7 @@ taf build
 ./target/taf-fastp-v1.4.0-r1 fastp --version
 taf run -b docker -- fastp --version
 docker build --platform linux/arm64 -f docker/Dockerfile -t ghcr.io/taffish/fastp:1.4.0-r1 .
-taf publish --build --release --dry-run
+taf publish --release --dry-run
 ```
 
 The canonical Action uses app-root context `.` and native amd64/arm64 runners.
@@ -260,3 +262,7 @@ Plotly, Chart.js and modern-normalize retain their original MIT notices.
 - Chen 2025: doi:10.1002/imt2.70078; PMID:41112039.
 - Chen 2023: doi:10.1002/imt2.107.
 - Chen et al. 2018: doi:10.1093/bioinformatics/bty560; PMID:30423086.
+
+## Citing TAFFISH
+
+Han K et al. [TAFFISH: shell-native command-level reproducibility for bioinformatics](https://doi.org/10.1093/bioinformatics/btag825). *Bioinformatics*. 2026;42(12):btag825.
