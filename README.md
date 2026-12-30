@@ -8,6 +8,13 @@ fastp trims adapters and filters short FASTQ reads, producing cleaned reads, an 
 
 **[Installation](#installation) · [Quick Start](#quick-start) · [Usage](#usage) · [Inputs and Outputs](#inputs-and-outputs) · [Technical Details](#technical-details) · [Citation](#license-and-citation)**
 
+## What's Included
+
+**fastp 1.4.0** runs as `fastp`. Choose a helper by name after the launcher.
+
+- **Reports** — `fastp-report-offline` makes the HTML report usable without a network connection.
+- **Batches** — `parallel.py` builds unquoted shell commands. Use simple, trusted paths without spaces or shell metacharacters.
+
 ## Installation
 
 New to TAFFISH? [Install TAFFISH](https://github.com/taffish/taffish-docs/blob/main/en/quick-start.en.md#install-taffish) and prepare a supported container backend first.
