@@ -2,9 +2,14 @@
 
 fastp trims adapters and filters short FASTQ reads, producing cleaned reads, an HTML quality report and JSON statistics.
 
-> If you use TAFFISH in your research, please [cite the TAFFISH paper](https://doi.org/10.1093/bioinformatics/btag825).
+fastp is developed by the [fastp project](https://github.com/OpenGene/fastp). [TAFFISH](https://taffish.com) maintains this package and its container images.
 
-**TAFFISH Tool** · `fastp` · `1.4.0-r1` · [Upstream](https://github.com/OpenGene/fastp) · [TAFFISH Hub](https://taffish.github.io/en/apps/fastp/1.4.0-r1/)
+> If you find TAFFISH useful in your research, please [cite our paper](https://doi.org/10.1093/bioinformatics/btag825).
+
+**TAFFISH Tool** · `fastp` · `1.4.0-r1`
+
+📖 **Documentation** — Find installation instructions and package help on [TAFFISH Hub](https://taffish.github.io/en/apps/fastp/1.4.0-r1/).\
+📦 **Container images** — Available on [Docker Hub](https://hub.docker.com/r/taffish/fastp) and [GHCR](https://github.com/taffish/fastp/pkgs/container/fastp).
 
 **[Installation](#installation) · [Quick Start](#quick-start) · [Usage](#usage) · [Inputs and Outputs](#inputs-and-outputs) · [Technical Details](#technical-details) · [Citation](#license-and-citation)**
 
